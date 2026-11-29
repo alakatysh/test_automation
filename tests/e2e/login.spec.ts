@@ -1,38 +1,28 @@
-import { test, expect } from '@playwright/test';
-import { USERS } from './data';
+import { test, expect } from '../fixtures';
+import { USERS } from '../data/users';
 
 test.describe('Вхід до системи', () => {
-  test.beforeEach(async ({ page }) => {
-    await page.goto('/');
-  });
+  test.use({ storageState: { cookies: [], origins: [] } });
+  test.beforeEach(async ({ loginPage }) => { await loginPage.open(); });
 
-  test('коректні дані відкривають каталог', async ({ page }) => {
-    await page.getByPlaceholder('Username').fill(USERS.standard.username);
-    await page.getByPlaceholder('Password').fill(USERS.standard.password);
-    await page.getByRole('button', { name: 'Login', exact: true }).click();
-
+  test('коректні дані відкривають каталог', async ({ page, loginPage, inventoryView }) => {
+    await loginPage.loginAs(USERS.standard.username, USERS.standard.password);
     await expect(page).toHaveURL(/\/inventory\.html$/);
-    await expect(page.getByTestId('title')).toHaveText('Products');
+    await expect(inventoryView.title).toHaveText('Products');
   });
 
-  test('заблокований користувач не може увійти', async ({ page }) => {
-    await page.getByPlaceholder('Username').fill(USERS.locked.username);
-    await page.getByPlaceholder('Password').fill(USERS.locked.password);
-    await page.getByRole('button', { name: 'Login', exact: true }).click();
-
-    const error = page.getByTestId('error');
-    await expect(error).toBeVisible();
-    await expect(error).toContainText(/locked out/i);
+  test('заблокований користувач не може увійти', async ({ page, loginPage }) => {
+    await loginPage.loginAs(USERS.locked.username, USERS.locked.password);
+    await expect(loginPage.error).toBeVisible();
+    await expect(loginPage.error).toContainText(/locked out/i);
     await expect(page).toHaveURL(/\/$/);
-    await expect(page.getByRole('button', { name: 'Login', exact: true })).toBeVisible();
+    await expect(loginPage.submitButton).toBeVisible();
   });
 
-  test('порожні поля не пропускають до системи', async ({ page }) => {
-    await page.getByRole('button', { name: 'Login', exact: true }).click();
-
-    const error = page.getByTestId('error');
-    await expect(error).toBeVisible();
-    await expect(error).toContainText(/Username is required/i);
+  test('порожні поля не пропускають до системи', async ({ page, loginPage }) => {
+    await loginPage.submit();
+    await expect(loginPage.error).toBeVisible();
+    await expect(loginPage.error).toContainText(/Username is required/i);
     await expect(page).toHaveURL(/\/$/);
   });
 });

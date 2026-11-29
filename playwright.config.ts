@@ -1,8 +1,7 @@
 import { defineConfig, devices } from '@playwright/test';
 
 export default defineConfig({
-  testDir: './tests/e2e',
-  testMatch: '**/*.spec.ts',
+  testDir: './tests',
   timeout: 30_000,
   expect: { timeout: 7_000 },
   fullyParallel: true,
@@ -16,7 +15,11 @@ export default defineConfig({
     actionTimeout: 10_000,
   },
   projects: [
-    { name: 'chromium', use: { ...devices['Desktop Chrome'] } },
-    { name: 'firefox', use: { ...devices['Desktop Firefox'] } },
+    { name: 'setup', testMatch: '**/auth.setup.ts', repeatEach: 1,
+      use: { ...devices['Desktop Chrome'], storageState: { cookies: [], origins: [] } } },
+    { name: 'chromium', testMatch: '**/e2e/*.spec.ts', dependencies: ['setup'],
+      use: { ...devices['Desktop Chrome'], storageState: '.auth/standard.json' } },
+    { name: 'firefox', testMatch: '**/e2e/*.spec.ts', dependencies: ['setup'],
+      use: { ...devices['Desktop Firefox'], storageState: '.auth/standard.json' } },
   ],
 });

@@ -1,34 +1,28 @@
 # Автоматизація тестування
 
-Навчальний проєкт з автоматизації модульного, інтеграційного, API та E2E-тестування програмного забезпечення.
+Навчальний проєкт модульного, інтеграційного, API та E2E-тестування. Варіант 11.
 
-**Варіант:** 11.
+**Технології:** TypeScript, Node.js, Express, Vitest, MSW, Supertest, Newman, Playwright, Faker.
 
-## Технології
+## Структура
 
-TypeScript, Node.js, Express, Vitest, MSW, Supertest, Postman/Newman, Playwright.
+- `src/` — код застосунку.
+- `tests/` — тести; `pages/`, `components/`, `fixtures/`, `data/` — Page Object Model та тестова інфраструктура.
+- `tests/e2e/`, `tests/e2e-lab7/`, `tests/e2e-lab8/` — UI-тести SauceDemo та The Internet.
+- `tests/e2e-experiments/` — окремі експерименти з очікуванням і діагностикою.
+- `postman/` — колекція REST API.
 
-## Структура проєкту
-
-- `src/` — вихідний код застосунку та бізнес-логіка.
-- `tests/` — модульні та інтеграційні тести.
-- `tests/e2e/` — тести вебінтерфейсу SauceDemo.
-- `tests/e2e-experiments/` — експерименти з очікуванням і діагностикою.
-- `postman/` — колекція запитів для тестування REST API.
-
-## Встановлення
+## Встановлення та запуск
 
 ```bash
-npm install
+npm ci
 npx playwright install chromium firefox
-```
-
-## Запуск тестів
-
-```bash
 npm test
 npx playwright test
-npx playwright show-report
+npm run test:lab7
+npm run test:lab8
+npm run test:lab8 -- --workers=4 --repeat-each=5
+npx playwright show-report playwright-lab8-report
 ```
 
-Для перевірки REST API запустіть `npm start`, а в окремому терміналі — `npx newman run postman/orders.postman_collection.json`.
+Для REST API запустіть `npm start`, а в іншому терміналі — `npx newman run postman/orders.postman_collection.json`.

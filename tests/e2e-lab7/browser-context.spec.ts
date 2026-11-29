@@ -1,33 +1,23 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from '../fixtures/internet';
 
 test.describe('Вкладки та фрейми', () => {
-  test('відкриття посилання в новій вкладці', async ({ page, context }) => {
-    await page.goto('/windows');
-
-    const pagePromise = context.waitForEvent('page');
-    await page.getByRole('link', { name: 'Click Here', exact: true }).click();
-    const newPage = await pagePromise;
-
+  test('відкриття посилання в новій вкладці', async ({ page, windowsPage }) => {
+    await windowsPage.open();
+    const newWindow = await windowsPage.openNewWindow();
     try {
-      await expect(newPage).toHaveURL(/\/windows\/new\/?$/);
-      await expect(newPage.getByRole('heading', { name: 'New Window', exact: true }))
-        .toBeVisible();
-      await expect(page.getByRole('heading', { name: 'Opening a new window', exact: true }))
-        .toBeVisible();
+      await expect(newWindow.page).toHaveURL(/\/windows\/new\/?$/);
+      await expect(newWindow.heading).toBeVisible();
+      await expect(windowsPage.heading).toBeVisible();
       await expect(page).toHaveURL(/\/windows\/?$/);
     } finally {
-      await newPage.close();
+      await newWindow.close();
     }
   });
-
-  test('введення тексту у вбудованому редакторі', async ({ page }) => {
-    await page.goto('/iframe');
-    const editor = page.frameLocator('#mce_0_ifr').locator('#tinymce');
+  test('введення тексту у вбудованому редакторі', async ({ editorPage }) => {
+    await editorPage.open();
     const text = 'Текст, уведений автотестом';
-
-    await expect(editor).toBeEditable({ timeout: 15_000 });
-    await editor.fill(text);
-
-    await expect(editor).toHaveText(text);
+    await expect(editorPage.editor).toBeEditable({ timeout: 15_000 });
+    await editorPage.write(text);
+    await expect(editorPage.editor).toHaveText(text);
   });
 });

@@ -1,23 +1,21 @@
-import { test, expect } from '@playwright/test';
-import { USERS } from '../e2e/data';
-import { login } from '../e2e/helpers';
+import { test, expect } from '../fixtures';
+import { USERS } from '../data/users';
 
-// Fixed waits are used ONLY for the required controlled experiment.
-// All three modes use the same login procedure, browser and worker count.
-test.use({ trace: 'off', screenshot: 'off' });
+// Historical lab 6 experiment; excluded from all regular suites.
+test.use({ trace: 'off', screenshot: 'off', storageState: { cookies: [], origins: [] } });
 
 for (const ms of [1000, 5000]) {
-  test(`fixed-${ms}`, async ({ page }) => {
-    await login(page, USERS.slow);
+  test(`fixed-${ms}`, async ({ page, loginPage, inventoryView }) => {
+    await loginPage.open();
+    await loginPage.loginAs(USERS.slow.username, USERS.slow.password);
     await page.waitForTimeout(ms);
-    // A snapshot of the text, without an auto-retrying assertion.
-    const titles = await page.getByTestId('title').allTextContents();
-    expect(titles).toEqual(['Products']);
+    expect(await inventoryView.title.allTextContents()).toEqual(['Products']);
   });
 }
 
-test('auto-wait', async ({ page }) => {
-  await login(page, USERS.slow);
+test('auto-wait', async ({ page, loginPage, inventoryView }) => {
+  await loginPage.open();
+  await loginPage.loginAs(USERS.slow.username, USERS.slow.password);
   await expect(page).toHaveURL(/\/inventory\.html$/);
-  await expect(page.getByTestId('title')).toHaveText('Products');
+  await expect(inventoryView.title).toHaveText('Products');
 });

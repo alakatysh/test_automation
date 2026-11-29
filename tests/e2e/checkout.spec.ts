@@ -1,33 +1,54 @@
-import { test, expect } from '@playwright/test';
-import { addProduct, checkoutAndFinish, openCatalog, product } from './helpers';
+import { test, expect } from '../fixtures';
+import { makeCustomer } from '../data/factories';
+import { type Page } from '@playwright/test';
+import { type InventoryPage } from '../pages/inventory.page';
+import { type CartPage } from '../pages/cart.page';
+import { type CheckoutPage } from '../pages/checkout.page';
+
+// Test-level helper: assertions stay outside Page Objects.
+async function completeOrder(page: Page, inventory: InventoryPage, cart: CartPage,
+  checkout: CheckoutPage, names: readonly string[]): Promise<void> {
+  await expect(inventory.header.cartBadge).toHaveCount(0);
+  for (const name of names) {
+    const item = inventory.product(name);
+    await expect(item.name).toHaveText(name);
+    await item.addToCart();
+    await expect(item.removeButton).toBeVisible();
+  }
+  await expect(inventory.header.cartBadge).toHaveText(String(names.length));
+  await inventory.header.openCart();
+  await expect(page).toHaveURL(/\/cart\.html$/);
+  await expect(cart.products.cards).toHaveCount(names.length);
+  for (const name of names) await expect(cart.products.product(name).name).toHaveText(name);
+
+  await cart.checkout();
+  await expect(page).toHaveURL(/\/checkout-step-one\.html$/);
+  await checkout.form.fillCustomer(makeCustomer());
+  await checkout.form.submit();
+  await expect(page).toHaveURL(/\/checkout-step-two\.html$/);
+  await expect(checkout.products.cards).toHaveCount(names.length);
+  for (const name of names) await expect(checkout.products.product(name).name).toHaveText(name);
+  await checkout.finish();
+  await expect(page).toHaveURL(/\/checkout-complete\.html$/);
+  await expect(checkout.completeHeader).toHaveText(/Thank you for your order!/i);
+  await expect(inventory.header.cartBadge).toHaveCount(0);
+}
 
 test.describe('Варіант 11. Завершення замовлення', () => {
-  test.beforeEach(async ({ page }) => {
-    await openCatalog(page);
+  test('оформлення одного товару завершується повідомленням подяки', async ({ page, inventoryPage, cartPage, checkoutPage }) => {
+    await completeOrder(page, inventoryPage, cartPage, checkoutPage, ['Sauce Labs Backpack']);
+    await expect(checkoutPage.completeText).toContainText(/dispatched/i);
   });
 
-  test('оформлення одного товару завершується повідомленням подяки', async ({ page }) => {
-    const name = 'Sauce Labs Backpack';
-    await addProduct(page, name);
-    await checkoutAndFinish(page, [name]);
-    await expect(page.getByTestId('complete-text')).toContainText(/dispatched/i);
-  });
-
-  test('після оформлення двох товарів кошик порожній і стан кнопок відновлений', async ({ page }) => {
-    const names = ['Sauce Labs Bike Light', 'Sauce Labs Bolt T-Shirt'] as const;
-    for (const name of names) {
-      await addProduct(page, name);
-    }
-    await checkoutAndFinish(page, names);
-
-    await page.getByRole('button', { name: 'Back Home', exact: true }).click();
+  test('після оформлення двох товарів кошик порожній і стан кнопок відновлений', async ({ page, inventoryPage, cartPage, checkoutPage }) => {
+    const names = ['Sauce Labs Bike Light', 'Sauce Labs Bolt T-Shirt'];
+    await completeOrder(page, inventoryPage, cartPage, checkoutPage, names);
+    await checkoutPage.backHome();
     await expect(page).toHaveURL(/\/inventory\.html$/);
-    await expect(page.getByTestId('shopping-cart-badge')).toHaveCount(0);
-    for (const name of names) {
-      await expect(product(page, name).getByRole('button', { name: 'Add to cart', exact: true })).toBeVisible();
-    }
-    await page.getByTestId('shopping-cart-link').click();
+    await expect(inventoryPage.header.cartBadge).toHaveCount(0);
+    for (const name of names) await expect(inventoryPage.product(name).addButton).toBeVisible();
+    await inventoryPage.header.openCart();
     await expect(page).toHaveURL(/\/cart\.html$/);
-    await expect(page.getByTestId('inventory-item')).toHaveCount(0);
+    await expect(cartPage.products.cards).toHaveCount(0);
   });
 });
