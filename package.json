@@ -6,7 +6,8 @@
   "scripts": {
     "start": "tsx src/server.ts",
     "test": "vitest run",
-    "coverage": "vitest run --coverage"
+    "coverage": "vitest run --coverage",
+    "test:lab7": "playwright test -c playwright.lab7.config.ts"
   },
   "keywords": [],
   "author": "Anastasia Lakatysh",
