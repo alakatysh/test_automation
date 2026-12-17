@@ -155,7 +155,7 @@ jobs:
 
   unsharded:
     needs: smoke
-    if: ${{ github.event_name == 'workflow_dispatch' && inputs.compare }}
+    if: ${{ github.ref == 'refs/heads/feature/lab-9' || (github.event_name == 'workflow_dispatch' && inputs.compare) }}
     runs-on: ubuntu-latest
     container: mcr.microsoft.com/playwright:v1.65.1-noble
     env:
