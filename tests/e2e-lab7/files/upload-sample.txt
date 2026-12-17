@@ -1,0 +1,2 @@
+Playwright UI test fixture. Public demonstration file for upload testing.
+This file contains no personal information.

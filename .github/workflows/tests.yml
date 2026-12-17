@@ -1,0 +1,181 @@
+name: Lab 9 Tests
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main, feature/lab-9, feature/lab-9-diagnostic]
+  workflow_dispatch:
+    inputs:
+      compare:
+        description: Run an additional unsharded regression for timing comparison
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+env:
+  CI: 'true'
+  TZ: Europe/Kyiv
+
+jobs:
+  quick:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm test
+
+  smoke-matrix:
+    needs: quick
+    runs-on: ubuntu-latest
+    container: mcr.microsoft.com/playwright:v1.65.1-noble
+    strategy:
+      fail-fast: false
+      matrix:
+        profile: [desktop-chrome, desktop-firefox, mobile-chrome, mobile-safari]
+    env:
+      HOME: /root
+      LAB9_SMOKE_PROFILE: ${{ matrix.profile }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: npm ci
+      - run: npm run test:lab9:smoke
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: smoke-${{ matrix.profile }}
+          path: |
+            playwright-report/
+            test-results/
+            allure-results/
+          retention-days: 7
+
+  # Stable required check: succeeds only if all four matrix profiles succeed.
+  smoke:
+    needs: [quick, smoke-matrix]
+    if: ${{ always() && needs.quick.result == 'success' }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Verify every smoke profile passed
+        env:
+          MATRIX_RESULT: ${{ needs.smoke-matrix.result }}
+        run: test "$MATRIX_RESULT" = success
+
+  regression:
+    needs: smoke
+    runs-on: ubuntu-latest
+    container: mcr.microsoft.com/playwright:v1.65.1-noble
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    env:
+      HOME: /root
+      LAB9_SHARD: ${{ matrix.shard }}/4
+    steps:
+      - uses: actions/checkout@v4
+      - run: npm ci
+      - name: Run shard
+        run: |
+          start=$(date +%s)
+          status=0
+          npm run test:lab9 -- --shard="$LAB9_SHARD" --reporter=blob,allure-playwright || status=$?
+          echo "Shard $LAB9_SHARD: $(($(date +%s) - start)) s" >> "$GITHUB_STEP_SUMMARY"
+          exit "$status"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: blob-${{ matrix.shard }}
+          path: blob-report/
+          retention-days: 7
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: allure-${{ matrix.shard }}
+          path: allure-results/
+          retention-days: 7
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: diagnostics-${{ matrix.shard }}
+          path: test-results/
+          retention-days: 7
+          if-no-files-found: ignore
+
+  report:
+    needs: regression
+    if: ${{ always() && needs.regression.result != 'skipped' && !cancelled() }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: blob-*
+          path: all-blob-reports
+          merge-multiple: true
+      - run: npx playwright merge-reports -c playwright.lab9.config.ts --reporter=html ./all-blob-reports
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: full-report
+          path: playwright-report/
+          retention-days: 7
+      - uses: actions/setup-java@v4
+        if: always() && !cancelled()
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: actions/download-artifact@v4
+        if: always() && !cancelled()
+        with:
+          pattern: allure-*
+          path: allure-results
+          merge-multiple: true
+      - run: npm run allure:generate
+        if: always() && !cancelled()
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: allure-report
+          path: allure-report/
+          retention-days: 7
+
+  unsharded:
+    needs: smoke
+    if: ${{ github.ref == 'refs/heads/feature/lab-9' || (github.event_name == 'workflow_dispatch' && inputs.compare) }}
+    runs-on: ubuntu-latest
+    container: mcr.microsoft.com/playwright:v1.65.1-noble
+    env:
+      HOME: /root
+      LAB9_SHARD: unsharded
+    steps:
+      - uses: actions/checkout@v4
+      - run: npm ci
+      - name: Measure full regression without shards
+        run: |
+          start=$(date +%s)
+          status=0
+          npm run test:lab9 || status=$?
+          echo "Unsharded regression: $(($(date +%s) - start)) s" >> "$GITHUB_STEP_SUMMARY"
+          exit "$status"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: unsharded-report
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 7
