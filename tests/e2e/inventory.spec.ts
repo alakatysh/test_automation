@@ -1,8 +1,11 @@
 import { test, expect } from '../fixtures';
 
 test.describe('Каталог товарів', () => {
-  test('каталог містить шість товарів', async ({ inventoryPage }) => {
-    await expect(inventoryPage.products.cards).toHaveCount(6);
+  test('каталог містить шість товарів', async ({ inventoryPage }, testInfo) => {
+    await testInfo.attach('CI shard', { body: process.env.LAB9_SHARD || 'local', contentType: 'text/plain' });
+    await test.step('Перевірити кількість товарів', async () => {
+      await expect(inventoryPage.products.cards).toHaveCount(6);
+    });
   });
 
   test('сортування за зростанням ціни впорядковує список', async ({ inventoryPage }) => {
@@ -15,7 +18,7 @@ test.describe('Каталог товарів', () => {
     await expect(prices).toHaveText(sorted);
   });
 
-  test('додавання товару оновлює лічильник кошика', async ({ inventoryPage }) => {
+  test('додавання товару оновлює лічильник кошика', { tag: '@smoke' }, async ({ inventoryPage }) => {
     const product = inventoryPage.product('Sauce Labs Backpack');
     await expect(inventoryPage.header.cartBadge).toHaveCount(0);
     await expect(product.name).toHaveText('Sauce Labs Backpack');

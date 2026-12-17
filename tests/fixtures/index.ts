@@ -16,6 +16,7 @@ type Fixtures = {
 };
 
 export const test = base.extend<Fixtures>({
+  // eslint-disable-next-line no-empty-pattern -- Playwright fixture syntax requires destructuring.
   seedFaker: [async ({}, use, testInfo) => {
     faker.seed(seedFor(testInfo.titlePath.join(' > ')));
     await use();

@@ -5,7 +5,7 @@ test.describe('Вхід до системи', () => {
   test.use({ storageState: { cookies: [], origins: [] } });
   test.beforeEach(async ({ loginPage }) => { await loginPage.open(); });
 
-  test('коректні дані відкривають каталог', async ({ page, loginPage, inventoryView }) => {
+  test('коректні дані відкривають каталог', { tag: '@smoke' }, async ({ page, loginPage, inventoryView }) => {
     await loginPage.loginAs(USERS.standard.username, USERS.standard.password);
     await expect(page).toHaveURL(/\/inventory\.html$/);
     await expect(inventoryView.title).toHaveText('Products');

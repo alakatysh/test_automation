@@ -27,7 +27,6 @@ const USERS = [
 const DISCOUNT: Record<Tier, number> = { basic: 0, silver: 0.05, gold: 0.1 };
 const round2 = (n: number) => Math.round(n * 100) / 100;
 
-// eslint-disable-next-line @typescript-eslint/no-unused-vars
 function toPublic(order: Order) {
   return {
     id: order.id,
