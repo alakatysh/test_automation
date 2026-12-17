@@ -4,8 +4,7 @@ test.describe('Каталог товарів', () => {
   test('каталог містить шість товарів', async ({ inventoryPage }, testInfo) => {
     await testInfo.attach('CI shard', { body: process.env.LAB9_SHARD || 'local', contentType: 'text/plain' });
     await test.step('Перевірити кількість товарів', async () => {
-      await expect(inventoryPage.products.cards).toHaveCount(6);
-    });
+await expect(inventoryPage.products.cards).toHaveCount(6);    });
   });
 
   test('сортування за зростанням ціни впорядковує список', async ({ inventoryPage }) => {
